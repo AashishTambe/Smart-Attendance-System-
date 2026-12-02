@@ -1,8 +1,10 @@
 package com.attendance.servlet;
 
 import com.attendance.dao.AttendanceDAO;
+import com.attendance.dao.ClassroomDAO;
 import com.attendance.dao.SessionDAO;
 import com.attendance.model.AttendanceSession;
+import com.attendance.model.Classroom;
 import com.attendance.model.User;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -30,9 +32,11 @@ public class SessionServlet extends HttpServlet {
                 req.getRequestDispatcher("/jsp/admin-dashboard.jsp").forward(req, res);
             } else if ("/faculty/dashboard".equals(path)) {
                 req.setAttribute("sessions", dao.findByCreator(user.getUserId()));
+                req.setAttribute("classrooms", new ClassroomDAO().findByFaculty(user.getUserId()));
                 req.getRequestDispatcher("/jsp/faculty-dashboard.jsp").forward(req, res);
             } else if ("/sessions".equals(path) && "list".equals(req.getParameter("mode"))) {
                 req.setAttribute("sessions", "ADMIN".equals(user.getRole()) ? dao.findAll() : dao.findByCreator(user.getUserId()));
+                req.setAttribute("classrooms", new ClassroomDAO().findByFaculty(user.getUserId()));
                 req.getRequestDispatcher("/jsp/faculty-dashboard.jsp").forward(req, res);
             } else if (req.getPathInfo() != null && req.getPathInfo().startsWith("/scan/")) {
                 long sessionId = Long.parseLong(req.getPathInfo().substring("/scan/".length()));
@@ -62,11 +66,33 @@ public class SessionServlet extends HttpServlet {
             if ("create".equals(action)) {
                 AttendanceSession session = new AttendanceSession();
                 session.setSessionName(req.getParameter("sessionName"));
-                session.setSubjectName(req.getParameter("subjectName"));
-                session.setClassName(req.getParameter("className"));
-                if (isBlank(session.getSessionName()) || isBlank(session.getSubjectName())
-                        || isBlank(session.getClassName()) || isBlank(req.getParameter("sessionDate"))) {
+                if (isBlank(req.getParameter("sessionDate")) || isBlank(session.getSessionName())) {
                     throw new ServletException("All session fields are required");
+                }
+                String classroomValue = req.getParameter("classroomId");
+                if (classroomValue != null && !classroomValue.isBlank()) {
+                    Classroom classroom = new ClassroomDAO().findById(Long.parseLong(classroomValue));
+                    if (classroom == null) {
+                        res.sendError(HttpServletResponse.SC_NOT_FOUND);
+                        return;
+                    }
+                    if (!"ADMIN".equals(user.getRole()) && classroom.getFacultyId() != user.getUserId()) {
+                        res.sendError(HttpServletResponse.SC_FORBIDDEN);
+                        return;
+                    }
+                    if (!"ACTIVE".equals(classroom.getStatus())) {
+                        res.sendError(HttpServletResponse.SC_BAD_REQUEST, "Classroom is archived");
+                        return;
+                    }
+                    session.setClassroomId(classroom.getClassroomId());
+                    session.setSubjectName(classroom.getSubjectName());
+                    session.setClassName(classroom.getClassName());
+                } else {
+                    session.setSubjectName(req.getParameter("subjectName"));
+                    session.setClassName(req.getParameter("className"));
+                    if (isBlank(session.getSubjectName()) || isBlank(session.getClassName())) {
+                        throw new ServletException("All session fields are required");
+                    }
                 }
                 session.setSessionDate(LocalDate.parse(req.getParameter("sessionDate")));
                 session.setCreatedBy(user.getUserId());

@@ -11,12 +11,28 @@ Java 21, Jakarta Servlet/JSP, JDBC, MySQL 8+, and Apache Tomcat 10.1+ dynamic we
    - `DB_USER` (default `root`)
    - `DB_PASSWORD` (default empty)
 
-Seed login accounts:
+Sample login accounts created by `sql/schema.sql`:
 
-| Role | Username | Password |
+| Role | Email | Demo password |
 |---|---|---|
-| Admin | `admin` | `admin123` |
-| Faculty | `faculty` | `faculty123` |
+| Admin | `admin@school.example` | `Admin!Attend2026` |
+| Faculty | `faculty@school.example` | `Faculty!Attend2026` |
+| Class Teacher | `teacher@school.example` | `Teacher!Attend2026` |
+| Student | `aarav@school.example` | `Student!Attend2026` |
+
+These are development-only credentials; change them before using a non-demo deployment.
+
+## Upgrade an existing database
+
+1. Back up `smart_attendance`.
+2. Run `sql/migration_v2.sql` once against the existing database.
+3. Existing username accounts are assigned temporary addresses in the form `username@legacy.invalid`. Sign in with that email and the account's existing password, then use **Admin → Users** to replace each temporary address with the correct institutional email. The migration preserves existing password hashes and attendance data.
+4. Ensure existing student emails are unique before the migration; MySQL will reject duplicate non-null student email values when adding the unique index.
+5. Deploy the updated application after the migration completes.
+
+## Google Sign-In
+
+Set `GOOGLE_CLIENT_ID` in the Tomcat process environment, or set `google.client.id` in `src/main/resources/config.properties`. The Google OAuth client must be a Web application client configured for the application's origin. Google Identity Services is loaded from Google's CDN on the login page; tokens are verified by the server before creating a session.
 
 ## Eclipse and Tomcat
 

@@ -1,13 +1,17 @@
 package com.attendance.servlet;
 
 import com.attendance.dao.UserDAO;
+import com.attendance.dao.StudentDAO;
 import com.attendance.model.User;
+import com.attendance.model.Student;
 import com.attendance.util.PasswordUtil;
+import com.attendance.util.PasswordValidator;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 
 import java.io.IOException;
+import java.util.List;
 
 @WebServlet("/admin/users")
 public class UserServlet extends HttpServlet {
@@ -31,38 +35,67 @@ public class UserServlet extends HttpServlet {
                 long id = Long.parseLong(req.getParameter("userId"));
                 String status = "ACTIVE".equals(req.getParameter("status")) ? "INACTIVE" : "ACTIVE";
                 dao.setStatus(id, status);
-            } else {
+            } else if ("create".equals(action) || "edit".equals(action)) {
                 User user = new User();
                 user.setUserId(parseLong(req.getParameter("userId")));
-                user.setFullName(req.getParameter("fullName"));
-                user.setUsername(req.getParameter("username"));
+                user.setFullName(req.getParameter("fullName") == null ? null : req.getParameter("fullName").trim());
+                user.setEmail(req.getParameter("email") == null ? null : req.getParameter("email").trim().toLowerCase());
                 user.setRole(req.getParameter("role"));
+                user.setAssignedClass(req.getParameter("assignedClass"));
                 user.setStatus(req.getParameter("status"));
-                if (isBlank(user.getFullName()) || isBlank(user.getUsername())
-                        || isBlank(user.getRole()) || isBlank(user.getStatus())) {
-                    req.getSession().setAttribute("flashError", "Name, username, role and status are required");
-                } else if ("create".equals(action) && isBlank(req.getParameter("password"))) {
-                    req.getSession().setAttribute("flashError", "Password is required for a new user");
-                } else if (dao.usernameExists(user.getUsername().trim(), user.getUserId())) {
-                    req.getSession().setAttribute("flashError", "Duplicate username");
-                } else if ("edit".equals(action)) {
-                    user.setFullName(user.getFullName().trim());
-                    user.setUsername(user.getUsername().trim());
-                    dao.update(user);
-                    if (req.getParameter("password") != null && !req.getParameter("password").isBlank()) {
-                        dao.updatePassword(user.getUserId(), PasswordUtil.hashPassword(req.getParameter("password")));
+                String password = req.getParameter("password");
+                String error = validateUser(user, action, password);
+                if (error == null && "create".equals(action) && "STUDENT".equals(user.getRole())) {
+                    Student student = new StudentDAO().findByEmail(user.getEmail());
+                    if (student == null || !"ACTIVE".equals(student.getStatus()) || student.getUserId() != null) {
+                        error = "An active, unlinked student record with this email is required";
                     }
+                }
+                if (error == null && dao.emailExists(user.getEmail(), user.getUserId())) {
+                    error = "An account with that email already exists";
+                }
+                if (error != null) {
+                    req.getSession().setAttribute("flashError", error);
+                    res.sendRedirect(req.getContextPath() + "/admin/users");
+                    return;
+                }
+                if ("edit".equals(action)) {
+                    if (!dao.update(user)) {
+                        throw new ServletException("User account no longer exists");
+                    }
+                    if (!isBlank(password)) dao.updatePassword(user.getUserId(), PasswordUtil.hashPassword(password));
                 } else {
-                    user.setFullName(user.getFullName().trim());
-                    user.setUsername(user.getUsername().trim());
-                    user.setPasswordHash(PasswordUtil.hashPassword(req.getParameter("password").trim()));
+                    user.setPasswordHash(PasswordUtil.hashPassword(password));
                     dao.create(user);
                 }
+            } else {
+                res.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unsupported user action");
+                return;
             }
             res.sendRedirect(req.getContextPath() + "/admin/users");
         } catch (Exception exception) {
             throw new ServletException(exception);
         }
+    }
+
+    private String validateUser(User user, String action, String password) {
+        if (isBlank(user.getFullName()) || isBlank(user.getEmail()) || isBlank(user.getRole()) || isBlank(user.getStatus())) {
+            return "Name, email, role and status are required";
+        }
+        if (!user.getEmail().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) return "Enter a valid email address";
+        if (!List.of("ADMIN", "FACULTY", "CLASS_TEACHER", "STUDENT").contains(user.getRole())) {
+            return "Select a valid role";
+        }
+        if (!List.of("ACTIVE", "INACTIVE").contains(user.getStatus())) return "Select a valid account status";
+        if ("CLASS_TEACHER".equals(user.getRole()) && isBlank(user.getAssignedClass())) {
+            return "Assigned class is required for a Class Teacher";
+        }
+        if (!"CLASS_TEACHER".equals(user.getRole())) user.setAssignedClass(null);
+        if ("create".equals(action) && isBlank(password)) return "Password is required for a new user";
+        if (!isBlank(password) && !PasswordValidator.isValid(password)) {
+            return String.join(" ", PasswordValidator.validate(password));
+        }
+        return null;
     }
 
     private long parseLong(String value) {

@@ -17,21 +17,26 @@ public class LoginServlet extends HttpServlet {
             res.sendRedirect(req.getContextPath() + dashboardFor((User) req.getSession(false).getAttribute("loggedUser")));
             return;
         }
+        if ("google".equals(req.getParameter("error"))) {
+            req.setAttribute("error", "No authorized account found for this Google email. Please register or contact Admin.");
+        }
+        req.setAttribute("googleClientId", com.attendance.util.ConfigUtil.getGoogleClientId());
         req.getRequestDispatcher("/jsp/login.jsp").forward(req, res);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
-        String username = req.getParameter("username");
+        String email = req.getParameter("email");
         String password = req.getParameter("password");
         try {
-            User user = new UserDAO().authenticate(username);
+            User user = email == null ? null : new UserDAO().authenticate(email.trim().toLowerCase());
             if (user == null || !PasswordUtil.verifyPassword(password, user.getPasswordHash())) {
-                req.setAttribute("error", "Invalid username or password");
+                req.setAttribute("error", "Invalid email or password");
                 req.getRequestDispatcher("/jsp/login.jsp").forward(req, res);
                 return;
             }
             HttpSession session = req.getSession();
+            req.changeSessionId();
             session.setAttribute("loggedUser", user);
             session.setAttribute("role", user.getRole());
             session.setMaxInactiveInterval(30 * 60);
@@ -42,6 +47,12 @@ public class LoginServlet extends HttpServlet {
     }
 
     private String dashboardFor(User user) {
-        return "ADMIN".equals(user.getRole()) ? "/admin/dashboard" : "/faculty/dashboard";
+        switch (user.getRole()) {
+            case "ADMIN": return "/admin/dashboard";
+            case "FACULTY": return "/faculty/dashboard";
+            case "CLASS_TEACHER": return "/class-teacher/dashboard";
+            case "STUDENT": return "/student/dashboard";
+            default: throw new IllegalStateException("Unsupported user role: " + user.getRole());
+        }
     }
 }

@@ -20,5 +20,5 @@
 </main>
 <input type="hidden" id="sessionId" value="<%=current.getSessionId()%>">
 <input type="hidden" id="contextPath" value="<%=request.getContextPath()%>">
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@latest/html5-qrcode.min.js"></script>
 <script src="<%=request.getContextPath()%>/js/scanner.js"></script></body></html>

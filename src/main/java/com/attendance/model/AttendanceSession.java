@@ -10,6 +10,7 @@ public class AttendanceSession {
     private String className;
     private LocalDate sessionDate;
     private long createdBy;
+    private Long classroomId;
     private String creatorName;
     private String status;
     private LocalDateTime createdAt;
@@ -26,6 +27,8 @@ public class AttendanceSession {
     public void setSessionDate(LocalDate sessionDate) { this.sessionDate = sessionDate; }
     public long getCreatedBy() { return createdBy; }
     public void setCreatedBy(long createdBy) { this.createdBy = createdBy; }
+    public Long getClassroomId() { return classroomId; }
+    public void setClassroomId(Long classroomId) { this.classroomId = classroomId; }
     public String getCreatorName() { return creatorName; }
     public void setCreatorName(String creatorName) { this.creatorName = creatorName; }
     public String getStatus() { return status; }

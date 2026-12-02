@@ -11,7 +11,7 @@ import java.util.List;
 
 public class SessionDAO {
     public long create(AttendanceSession session) throws SQLException {
-        String sql = "INSERT INTO attendance_sessions(session_name,subject_name,class_name,session_date,created_by,status) VALUES(?,?,?,?,?,?)";
+        String sql = "INSERT INTO attendance_sessions(session_name,subject_name,class_name,session_date,created_by,classroom_id,status) VALUES(?,?,?,?,?,?,?)";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, session.getSessionName());
@@ -19,7 +19,9 @@ public class SessionDAO {
             ps.setString(3, session.getClassName());
             ps.setDate(4, Date.valueOf(session.getSessionDate()));
             ps.setLong(5, session.getCreatedBy());
-            ps.setString(6, "OPEN");
+            if (session.getClassroomId() == null) ps.setNull(6, Types.BIGINT);
+            else ps.setLong(6, session.getClassroomId());
+            ps.setString(7, "OPEN");
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) return keys.getLong(1);
@@ -87,6 +89,8 @@ public class SessionDAO {
         session.setClassName(rs.getString("class_name"));
         session.setSessionDate(rs.getDate("session_date").toLocalDate());
         session.setCreatedBy(rs.getLong("created_by"));
+        long classroomId = rs.getLong("classroom_id");
+        session.setClassroomId(rs.wasNull() ? null : classroomId);
         session.setCreatorName(rs.getString("creator_name"));
         session.setStatus(rs.getString("status"));
         Timestamp created = rs.getTimestamp("created_at");

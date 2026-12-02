@@ -10,23 +10,29 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class AttendanceDAO {
+    public enum InsertResult {
+        INSERTED,
+        DUPLICATE,
+        NOT_INSERTED
+    }
+
     public boolean alreadyRecorded(long sessionId, long studentId) throws SQLException {
-        String sql = "SELECT 1 FROM attendance_records WHERE session_id=? AND student_id=?";
-        try (Connection con = DBConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setLong(1, sessionId);
-            ps.setLong(2, studentId);
-            try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
+        try (Connection con = DBConnection.getConnection()) {
+            return alreadyRecorded(con, sessionId, studentId);
         }
     }
 
-    public boolean insert(AttendanceRecord record) throws SQLException {
+    public InsertResult insert(AttendanceRecord record) throws SQLException {
         String sql = "INSERT INTO attendance_records(session_id,student_id,roll_number,attendance_date,"
                 + "attendance_time,recorded_by,scan_method) VALUES(?,?,?,?,?,?,?)";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
+            if (alreadyRecorded(con, record.getSessionId(), record.getStudentId())) {
+                return InsertResult.DUPLICATE;
+            }
             ps.setLong(1, record.getSessionId());
             ps.setLong(2, record.getStudentId());
             ps.setString(3, record.getRollNumber());
@@ -34,8 +40,33 @@ public class AttendanceDAO {
             ps.setTime(5, Time.valueOf(record.getAttendanceTime()));
             ps.setLong(6, record.getRecordedBy());
             ps.setString(7, record.getScanMethod());
-            return ps.executeUpdate() == 1;
+            return ps.executeUpdate() == 1 ? InsertResult.INSERTED : InsertResult.NOT_INSERTED;
+        } catch (SQLIntegrityConstraintViolationException exception) {
+            if (isDuplicateKeyViolation(exception)) {
+                return InsertResult.DUPLICATE;
+            }
+            throw exception;
         }
+    }
+
+    private boolean alreadyRecorded(Connection con, long sessionId, long studentId) throws SQLException {
+        String sql = "SELECT 1 FROM attendance_records WHERE session_id=? AND student_id=?";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, sessionId);
+            ps.setLong(2, studentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private boolean isDuplicateKeyViolation(SQLIntegrityConstraintViolationException exception) {
+        if (exception.getErrorCode() == 1062) {
+            return true;
+        }
+        String message = exception.getMessage();
+        return "23000".equals(exception.getSQLState()) && message != null
+                && message.toLowerCase(Locale.ROOT).contains("duplicate");
     }
 
     public List<AttendanceRecord> findBySession(long sessionId) throws SQLException {

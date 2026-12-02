@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 public class Student {
     private long studentId;
+    private Long userId;
     private String rollNumber;
     private String fullName;
     private String className;
@@ -14,6 +15,8 @@ public class Student {
 
     public long getStudentId() { return studentId; }
     public void setStudentId(long studentId) { this.studentId = studentId; }
+    public Long getUserId() { return userId; }
+    public void setUserId(Long userId) { this.userId = userId; }
     public String getRollNumber() { return rollNumber; }
     public void setRollNumber(String rollNumber) { this.rollNumber = rollNumber; }
     public String getFullName() { return fullName; }
